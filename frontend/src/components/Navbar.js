@@ -48,15 +48,7 @@ function Navbar() {
 
 
 
-        <button
-          className="fill-btn"
-
-          onClick={() =>
-            navigate("/ngo-auth")
-          }
-        >
-          NGO Access
-        </button>
+        
 
       </div>
 

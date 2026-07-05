@@ -1,9 +1,9 @@
 import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import "./Auth.css";
 
 function DonorAuth() {
-
   const navigate = useNavigate();
 
   const [isSignup, setIsSignup] = useState(true);
@@ -50,64 +50,109 @@ function DonorAuth() {
 
   const verifyOtp = async () => {
     const res = await axios.post(
-      "http://localhost:5000/api/donor/verify-otp",
-      {
-        login: formData.login,
-        otp: formData.otp
-      }
+        "http://localhost:5000/api/donor/verify-otp",
+        {
+            login: formData.login,
+            otp: formData.otp
+        }
     );
 
     alert(res.data.message);
 
     if (res.data.success) {
-      navigate("/welcome-donor");
+
+        localStorage.setItem("authRole", "donor");
+        localStorage.setItem("authLogin", formData.login);
+
+        navigate("/welcome-donor");
     }
-  };
+};
 
   return (
-    <div>
+    <div className="auth-container">
+      <div className="auth-card">
 
-      <h1>Donor Login / Signup</h1>
+        <h1>Donor Login / Signup</h1>
 
-      {isSignup ? (
-        <>
-          <input name="name" placeholder="Name" onChange={handleChange} />
-          <input name="mobile" placeholder="Mobile" onChange={handleChange} />
-          <input name="email" placeholder="Email" onChange={handleChange} />
+        {isSignup ? (
+          <>
+            <input
+              className="auth-input"
+              name="name"
+              placeholder="Enter Your Name"
+              onChange={handleChange}
+            />
 
-          <button onClick={handleSignup}>Signup</button>
-        </>
-      ) : (
-        <>
-          <input
-            name="login"
-            placeholder="Email or Mobile"
-            onChange={handleChange}
-          />
+            <input
+              className="auth-input"
+              name="mobile"
+              placeholder="Enter Mobile Number"
+              onChange={handleChange}
+            />
 
-          {!showOtp ? (
-            <button onClick={sendOtp}>Send OTP</button>
-          ) : (
-            <>
-              <input
-                name="otp"
-                placeholder="Enter OTP"
-                onChange={handleChange}
-              />
+            <input
+              className="auth-input"
+              name="email"
+              placeholder="Enter Email Address"
+              onChange={handleChange}
+            />
 
-              <button onClick={verifyOtp}>Verify OTP</button>
-            </>
-          )}
-        </>
-      )}
+            <button
+              className="auth-btn"
+              onClick={handleSignup}
+            >
+              Signup
+            </button>
+          </>
+        ) : (
+          <>
+            <input
+              className="auth-input"
+              name="login"
+              placeholder="Email or Mobile Number"
+              onChange={handleChange}
+            />
 
-      <p onClick={() => {
-        setIsSignup(!isSignup);
-        setShowOtp(false);
-      }}>
-        {isSignup ? "Already have account? Login" : "New User? Signup"}
-      </p>
+            {!showOtp ? (
+              <button
+                className="auth-btn"
+                onClick={sendOtp}
+              >
+                Send OTP
+              </button>
+            ) : (
+              <>
+                <input
+                  className="auth-input"
+                  name="otp"
+                  placeholder="Enter OTP"
+                  onChange={handleChange}
+                />
 
+                <button
+                  className="auth-btn"
+                  onClick={verifyOtp}
+                >
+                  Verify OTP
+                </button>
+              </>
+            )}
+          </>
+        )}
+
+        <p
+          className="auth-toggle"
+          onClick={() => {
+            setIsSignup(!isSignup);
+            setShowOtp(false);
+          }}
+        >
+          {isSignup
+            ? "Already have an account? Login"
+            : "New User? Signup"}
+        </p>
+
+      </div>
     </div>
   );
 }

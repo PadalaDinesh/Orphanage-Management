@@ -1,24 +1,42 @@
 const mongoose = require("mongoose");
 
-const needSchema = new mongoose.Schema({
-  title: String,
-  description: String,
-  category: String,
-  targetAmount: Number,
-  deadline: String
-});
+const organizationSchema = new mongoose.Schema(
+{
+    orphanageName: {
+        type: String,
+        required: true
+    },
 
-const organizationSchema = new mongoose.Schema({
-  orphanageName: String,
-  personName: String,
-  phone: String,
-  email: String,
-  password: String,
-  needs: [needSchema],
+    personName: {
+        type: String,
+        required: true
+    },
 
-  // ✅ ADD THESE (THIS IS THE FIX)
-  otp: Number,
-  otpExpiry: Number
+    phone: {
+        type: String,
+        required: true,
+        unique: true
+    },
+
+    email: {
+        type: String,
+        required: true,
+        unique: true
+    },
+
+    otp: {
+        type: Number,
+        default: null
+    },
+
+    otpExpiry: {
+        type: Number,
+        default: null
+    }
+
+},
+{
+    timestamps: true
 });
 
 module.exports = mongoose.model("Organization", organizationSchema);

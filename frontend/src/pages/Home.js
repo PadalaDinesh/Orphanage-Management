@@ -1,37 +1,28 @@
 import { useNavigate } from "react-router-dom";
 
-function Home() {
+import Navbar from "../components/Navbar";
+import Hero from "../components/Hero";
+import Mission from "../components/Mission";
+import Stats from "../components/stats";
+import WhyChoose from "../components/WhyChoose";
 
+function Home() {
   const navigate = useNavigate();
 
   return (
     <div className="home">
 
-      <h1>HopeBridge</h1>
+      <Navbar />
 
-      <button
-        onClick={() =>
-          navigate("/donor-auth")
-        }
-      >
-        Donate Now
-      </button>
+      <Hero />
 
-      <button
-        onClick={() =>
-          navigate("/orphanage-auth")
-        }
-      >
-        Post a Need
-      </button>
+      <Mission />
 
-      <button
-        onClick={() =>
-          navigate("/ngo-auth")
-        }
-      >
-        NGO Access
-      </button>
+      <Stats />
+
+      <WhyChoose />
+
+      
 
     </div>
   );
