@@ -9,7 +9,7 @@ function WelcomeOrphanage() {
     const [showForm, setShowForm] = useState(false);
     const [loading, setLoading] = useState(false);
     const [needs, setNeeds] = useState([]);
-
+const [activeTab, setActiveTab] = useState("Pending");
     const [form, setForm] = useState({
 
         title: "",
@@ -157,6 +157,17 @@ function WelcomeOrphanage() {
         }
 
     };
+    const pendingNeeds = needs.filter(
+    (need) => need.status === "Pending"
+);
+
+const approvedNeeds = needs.filter(
+    (need) => need.status === "Approved"
+);
+
+const rejectedNeeds = needs.filter(
+    (need) => need.status === "Rejected"
+);
 
     return (
 
@@ -295,109 +306,181 @@ function WelcomeOrphanage() {
 
             }
 
-            <hr />
+           <div className="status-tabs">
 
-            <h2>Your Posted Needs</h2>
+    <div
 
-            {
+        className={activeTab === "Pending" ? "active-tab" : ""}
 
-                needs.length === 0
+        onClick={() => setActiveTab("Pending")}
 
-                    ?
+    >
 
-                    <p>No needs posted yet.</p>
+        Pending
 
-                    :
+        <span>{pendingNeeds.length}</span>
 
-                    needs.map((need) => (
+    </div>
 
-                        <div
+    <div
 
-                            key={need._id}
+        className={activeTab === "Approved" ? "active-tab" : ""}
 
-                            style={{
+        onClick={() => setActiveTab("Approved")}
 
-                                border: "1px solid #ccc",
+    >
 
-                                borderRadius: "10px",
+        Approved
 
-                                padding: "15px",
+        <span>{approvedNeeds.length}</span>
 
-                                marginBottom: "15px",
+    </div>
 
-                                background: "#fff"
+    <div
 
-                            }}
+        className={activeTab === "Rejected" ? "active-tab" : ""}
 
-                        >
+        onClick={() => setActiveTab("Rejected")}
 
-                            <h3>{need.title}</h3>
+    >
 
-                            <p>
+        Rejected
 
-                                <strong>Description : </strong>
+        <span>{rejectedNeeds.length}</span>
 
-                                {need.description}
+    </div>
 
-                            </p>
+</div>
 
-                            <p>
+   {
 
-                                <strong>Category : </strong>
+activeTab === "Pending" &&
 
-                                {need.category}
+pendingNeeds.map((need)=>(
 
-                            </p>
+<div className="need-card" key={need._id}>
 
-                            <p>
+<h2>{need.title}</h2>
 
-                                <strong>Target Amount : </strong>
+<p>{need.description}</p>
 
-                                ₹ {need.targetAmount}
+<p>
 
-                            </p>
+Status :
 
-                            <p>
+<span className="pending">
 
-                                <strong>Deadline : </strong>
+🟡 Pending
 
-                                {
+</span>
 
-                                    new Date(
+</p>
 
-                                        need.deadline
+<p>
 
-                                    ).toLocaleDateString()
+₹ {need.donatedAmount}
 
-                                }
+/
 
-                            </p>
+₹ {need.targetAmount}
 
-                        </div>
+</p>
 
-                    ))
+</div>
 
-            }
+))
 
-            <button
+}
 
-                onClick={() => {
+{
+    activeTab === "Approved" &&
 
-                    localStorage.removeItem("login");
+    approvedNeeds.map((need) => (
 
-                    window.location.href = "/";
+        <div className="need-card" key={need._id}>
 
-                }}
+            <h2>{need.title}</h2>
 
-            >
+            <p>{need.description}</p>
 
-                Logout
+            <p>
+                <strong>Category :</strong> {need.category}
+            </p>
 
-            </button>
+            <p>
+                <strong>Status :</strong>
+
+                <span className="approved">
+                    🟢 Approved
+                </span>
+            </p>
+
+            <p>
+                <strong>Raised :</strong>
+
+                ₹ {need.donatedAmount} / ₹ {need.targetAmount}
+            </p>
 
         </div>
 
-    );
+    ))
+
+}
+
+{
+    activeTab === "Rejected" &&
+
+    rejectedNeeds.map((need) => (
+
+        <div className="need-card" key={need._id}>
+
+            <h2>{need.title}</h2>
+
+            <p>{need.description}</p>
+
+            <p>
+                <strong>Category :</strong> {need.category}
+            </p>
+
+            <p>
+                <strong>Status :</strong>
+
+                <span className="rejected">
+                    🔴 Rejected
+                </span>
+            </p>
+
+            <p>
+                <strong>Reason :</strong>
+
+                {need.rejectionReason || "No reason provided"}
+            </p>
+
+        </div>
+
+    ))
+
+}
+
+<button
+
+    onClick={() => {
+
+        localStorage.removeItem("login");
+
+        window.location.href = "/";
+
+    }}
+
+>
+
+    Logout
+
+</button>
+
+</div>
+
+);
 
 }
 

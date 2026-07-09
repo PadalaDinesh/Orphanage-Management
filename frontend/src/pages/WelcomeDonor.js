@@ -427,27 +427,45 @@ function WelcomeDonor() {
                                     className="need-card"
                                 >
 
-                                    <div className="need-top">
+                             <div className="need-image">
 
-                                        <div>
+    <img
 
-                                            <h3>{need.title}</h3>
+        src={`http://localhost:5000/uploads/${need.image}`}
 
-                                            <p className="organization">
+        alt={need.title}
 
-                                                {need.organizationName}
+    />
 
-                                            </p>
+    <span className="verified-badge">
 
-                                        </div>
+        ✔ Verified
 
-                                        <span className="need-category">
+    </span>
 
-                                            {need.category}
+</div>
 
-                                        </span>
+<div className="need-top">
 
-                                    </div>
+    <div>
+
+        <h3>{need.title}</h3>
+
+        <p className="organization">
+
+            {need.organizationName}
+
+        </p>
+
+    </div>
+
+    <span className="need-category">
+
+        {need.category}
+
+    </span>
+
+</div>
 
                                     <p className="description">
 
@@ -555,22 +573,47 @@ function WelcomeDonor() {
 
                                     </div>
 
-                                    <button
+                                   <div className="need-buttons">
 
-                                        className="donate-btn"
+    <button
 
-                                        onClick={() =>
-                                            donate(
-                                                need._id,
-                                                "need"
-                                            )
-                                        }
+        className="view-btn"
 
-                                    >
+        onClick={() =>
 
-                                        ❤️ Donate Now
+            navigate(`/need-details/${need._id}`)
 
-                                    </button>
+        }
+
+    >
+
+        👁 View Details
+
+    </button>
+
+    <button
+
+        className="donate-btn"
+
+        onClick={() =>
+
+            donate(
+
+                need._id,
+
+                "need"
+
+            )
+
+        }
+
+    >
+
+        ❤️ Donate Now
+
+    </button>
+
+</div>
 
                                 </div>
 

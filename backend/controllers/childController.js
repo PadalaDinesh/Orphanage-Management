@@ -3,37 +3,59 @@ const Child = require("../models/Child");
 // ==========================================
 // REGISTER CHILD
 // ==========================================
+
 const registerChild = async (req, res) => {
 
     try {
 
-        const {
-            name,
-            phone,
-            email,
-            study,
-            amount,
-            date
-        } = req.body;
+       const {
 
-        // Check duplicate phone
-        const phoneExists = await Child.findOne({ phone });
+    name,
+    phone,
+    email,
+    registeredBy,
+    study,
+    amount,
+    date
+
+} = req.body;
+
+        // Duplicate Phone
+
+        const phoneExists = await Child.findOne({
+
+            phone
+
+        });
 
         if (phoneExists) {
+
             return res.status(400).json({
+
                 success: false,
                 message: "Phone already exists"
+
             });
+
         }
 
-        // Check duplicate email
-        const emailExists = await Child.findOne({ email });
+        // Duplicate Email
+
+        const emailExists = await Child.findOne({
+
+            email
+
+        });
 
         if (emailExists) {
+
             return res.status(400).json({
+
                 success: false,
                 message: "Email already exists"
+
             });
+
         }
 
         const child = new Child({
@@ -43,6 +65,8 @@ const registerChild = async (req, res) => {
             phone,
 
             email,
+            
+            registeredBy,
 
             study,
 
@@ -50,8 +74,17 @@ const registerChild = async (req, res) => {
 
             date,
 
-            image: req.file.filename
-                
+            image: req.file ? req.file.filename : "",
+
+            // Admin Approval
+
+            status: "Pending",
+
+            approvedBy: null,
+
+            approvedAt: null,
+
+            rejectionReason: ""
 
         });
 
@@ -61,13 +94,16 @@ const registerChild = async (req, res) => {
 
             success: true,
 
-            message: "Child Registered Successfully",
+            message:
+                "Child submitted successfully. Waiting for Admin Approval.",
 
             child
 
         });
 
-    } catch (error) {
+    }
+
+    catch (error) {
 
         console.log(error);
 
@@ -83,33 +119,43 @@ const registerChild = async (req, res) => {
 
 };
 
+// ==========================================
+// DONOR DASHBOARD
+// ONLY APPROVED CHILDREN
+// ==========================================
 
-// ======================================
-// GET ALL REGISTERED CHILDREN
-// ======================================
 const getAllChildren = async (req, res) => {
 
     try {
 
-        const children = await Child.find().sort({
+        const children = await Child.find({
+
+            status: "Approved"
+
+        }).sort({
+
             createdAt: -1
+
         });
 
         const finalChildren = [];
 
         for (const child of children) {
 
-            const donatedAmount = child.donatedAmount || 0;
+            const donatedAmount =
+                child.donatedAmount || 0;
 
             const remainingAmount =
                 child.amount - donatedAmount;
 
-            // Remove child automatically if fully funded
+            // Remove fully funded child
+
             if (remainingAmount <= 0) {
 
                 await Child.findByIdAndDelete(child._id);
 
                 continue;
+
             }
 
             finalChildren.push({
@@ -132,7 +178,9 @@ const getAllChildren = async (req, res) => {
 
                 donatedAmount,
 
-                remainingAmount
+                remainingAmount,
+
+                status: child.status
 
             });
 
@@ -158,15 +206,19 @@ const getAllChildren = async (req, res) => {
 
 };
 
+// ==========================================
+// GET SINGLE CHILD
+// ==========================================
 
-// ==========================================
-// GET CHILD BY ID
-// ==========================================
 const getChildById = async (req, res) => {
 
     try {
 
-        const child = await Child.findById(req.params.id);
+        const child = await Child.findById(
+
+            req.params.id
+
+        );
 
         if (!child) {
 
@@ -182,7 +234,52 @@ const getChildById = async (req, res) => {
 
         res.json(child);
 
-    } catch (error) {
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+
+            success: false,
+
+            message: error.message
+
+        });
+
+    }
+
+};// ==========================================
+// ADMIN
+// GET PENDING CHILDREN
+// ==========================================
+
+const getPendingChildren = async (req, res) => {
+
+    try {
+
+        const children = await Child.find({
+
+            status: "Pending"
+
+        }).sort({
+
+            createdAt: -1
+
+        });
+
+        res.json({
+
+            success: true,
+
+            children
+
+        });
+
+    }
+
+    catch (error) {
 
         console.log(error);
 
@@ -198,15 +295,295 @@ const getChildById = async (req, res) => {
 
 };
 
+// ==========================================
+// ADMIN
+// GET APPROVED CHILDREN
+// ==========================================
+
+const getApprovedChildren = async (req, res) => {
+
+    try {
+
+        const children = await Child.find({
+
+            status: "Approved"
+
+        }).sort({
+
+            approvedAt: -1
+
+        });
+
+        res.json({
+
+            success: true,
+
+            children
+
+        });
+
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+
+            success: false,
+
+            message: error.message
+
+        });
+
+    }
+
+};
 
 // ==========================================
-// DELETE CHILD (Optional)
+// ADMIN
+// GET REJECTED CHILDREN
 // ==========================================
+
+const getRejectedChildren = async (req, res) => {
+
+    try {
+
+        const children = await Child.find({
+
+            status: "Rejected"
+
+        }).sort({
+
+            updatedAt: -1
+
+        });
+
+        res.json({
+
+            success: true,
+
+            children
+
+        });
+
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+
+            success: false,
+
+            message: error.message
+
+        });
+
+    }
+
+};
+
+// ==========================================
+// ADMIN
+// APPROVE CHILD
+// ==========================================
+
+const approveChild = async (req, res) => {
+
+    try {
+
+        const child = await Child.findById(
+
+            req.params.id
+
+        );
+
+        if (!child) {
+
+            return res.status(404).json({
+
+                success: false,
+
+                message: "Child not found"
+
+            });
+
+        }
+
+        child.status = "Approved";
+
+        child.approvedBy = req.admin.email;
+
+        child.approvedAt = new Date();
+
+        child.rejectionReason = "";
+
+        await child.save();
+
+        res.json({
+
+            success: true,
+
+            message: "Child Approved Successfully"
+
+        });
+
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+
+            success: false,
+
+            message: error.message
+
+        });
+
+    }
+
+};
+
+// ==========================================
+// ADMIN
+// REJECT CHILD
+// ==========================================
+
+const rejectChild = async (req, res) => {
+
+    try {
+
+        const { reason } = req.body;
+
+        const child = await Child.findById(
+
+            req.params.id
+
+        );
+
+        if (!child) {
+
+            return res.status(404).json({
+
+                success: false,
+
+                message: "Child not found"
+
+            });
+
+        }
+
+        child.status = "Rejected";
+
+        child.approvedBy = req.admin.email;
+
+        child.approvedAt = new Date();
+
+        child.rejectionReason = reason || "No reason provided";
+
+        await child.save();
+
+        res.json({
+
+            success: true,
+
+            message: "Child Rejected Successfully"
+
+        });
+
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+
+            success: false,
+
+            message: error.message
+
+        });
+
+    }
+
+};
+// ==========================================
+// DONOR
+// GET MY REGISTERED CHILDREN
+// ==========================================
+
+const getDonorChildrenStatus = async (req, res) => {
+
+    try {
+
+        const login = req.params.login;
+
+        const children = await Child.find({
+
+            registeredBy: login
+
+        }).sort({
+
+            createdAt: -1
+
+        });
+
+        res.json({
+
+            success: true,
+
+            children
+
+        });
+
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+
+            success: false,
+
+            message: error.message
+
+        });
+
+    }
+
+};
+
+// ==========================================
+// DELETE CHILD
+// ==========================================
+
 const deleteChild = async (req, res) => {
 
     try {
 
-        await Child.findByIdAndDelete(req.params.id);
+        const child = await Child.findByIdAndDelete(
+
+            req.params.id
+
+        );
+
+        if (!child) {
+
+            return res.status(404).json({
+
+                success: false,
+
+                message: "Child not found"
+
+            });
+
+        }
 
         res.json({
 
@@ -216,7 +593,9 @@ const deleteChild = async (req, res) => {
 
         });
 
-    } catch (error) {
+    }
+
+    catch (error) {
 
         console.log(error);
 
@@ -232,10 +611,10 @@ const deleteChild = async (req, res) => {
 
 };
 
+// ==========================================
+// UPDATE CHILD
+// ==========================================
 
-// ==========================================
-// UPDATE CHILD (Optional)
-// ==========================================
 const updateChild = async (req, res) => {
 
     try {
@@ -254,6 +633,18 @@ const updateChild = async (req, res) => {
 
         );
 
+        if (!child) {
+
+            return res.status(404).json({
+
+                success: false,
+
+                message: "Child not found"
+
+            });
+
+        }
+
         res.json({
 
             success: true,
@@ -264,7 +655,9 @@ const updateChild = async (req, res) => {
 
         });
 
-    } catch (error) {
+    }
+
+    catch (error) {
 
         console.log(error);
 
@@ -279,7 +672,55 @@ const updateChild = async (req, res) => {
     }
 
 };
+// ==========================================
+// GET CHILDREN REGISTERED BY DONOR
+// ==========================================
 
+const getMyChildren = async (req, res) => {
+
+    try {
+
+        const login = req.params.login;
+
+        const children = await Child.find({
+
+            registeredBy: login
+
+        }).sort({
+
+            createdAt: -1
+
+        });
+
+        res.json({
+
+            success: true,
+
+            children
+
+        });
+
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+
+            success: false,
+
+            message: error.message
+
+        });
+
+    }
+
+};  
+
+// ==========================================
+// EXPORTS
+// ==========================================
 
 module.exports = {
 
@@ -289,8 +730,22 @@ module.exports = {
 
     getChildById,
 
+    getPendingChildren,
+
+    getApprovedChildren,
+
+    getRejectedChildren,
+
+    approveChild,
+
+    rejectChild,
+
+    getDonorChildrenStatus,
+
     deleteChild,
 
-    updateChild
+    updateChild,
+
+    getMyChildren
 
 };

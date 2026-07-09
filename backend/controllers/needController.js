@@ -4,67 +4,108 @@ const Organization = require("../models/Organization");
 // =======================================
 // CREATE NEW NEED
 // =======================================
+
 const createNeed = async (req, res) => {
 
     try {
 
         const {
+
             login,
+
             title,
+
             description,
+
             category,
+
             targetAmount,
+
             deadline
+
         } = req.body;
 
-        // Validation
+        const image = req.file ? req.file.filename : "";
+
         if (
+
             !login ||
+
             !title ||
+
             !description ||
+
             !category ||
+
             !targetAmount ||
+
             !deadline
+
         ) {
+
             return res.status(400).json({
+
                 success: false,
+
                 message: "Please fill all fields."
+
             });
+
         }
 
-        // Find logged-in organization
+        // Remaining code...
+
         const organization = await Organization.findOne({
+
             $or: [
+
                 { email: login },
+
                 { phone: login }
+
             ]
+
         });
 
         if (!organization) {
+
             return res.status(404).json({
+
                 success: false,
+
                 message: "Organization not found."
+
             });
+
         }
 
-        // Create Need
-        const need = new Need({
+     const need = new Need({
 
-            organizationId: organization._id,
+    organizationId: organization._id,
 
-            organizationName: organization.orphanageName,
+    organizationName: organization.orphanageName,
 
-            title,
+    title,
 
-            description,
+    description,
 
-            category,
+    category,
 
-            targetAmount: Number(targetAmount),
+    image,
 
-            deadline
+    targetAmount: Number(targetAmount),
 
-        });
+    deadline,
+
+    status: "Pending",
+
+    approvedBy: null,
+
+    approvedAt: null,
+
+    rejectionReason: ""
+
+});
 
         await need.save();
 
@@ -72,15 +113,18 @@ const createNeed = async (req, res) => {
 
             success: true,
 
-            message: "Need Posted Successfully",
+            message:
+                "Need submitted successfully. Waiting for Admin Approval.",
 
             need
 
         });
 
-    } catch (error) {
+    }
 
-        console.log("CREATE NEED ERROR:", error);
+    catch (error) {
+
+        console.log(error);
 
         res.status(500).json({
 
@@ -95,8 +139,9 @@ const createNeed = async (req, res) => {
 };
 
 // =======================================
-// GET NEEDS OF LOGGED-IN ORGANIZATION
+// GET NEEDS OF LOGGED-IN ORPHANAGE
 // =======================================
+
 const getOrganizationNeeds = async (req, res) => {
 
     try {
@@ -139,9 +184,11 @@ const getOrganizationNeeds = async (req, res) => {
 
         res.json(needs);
 
-    } catch (error) {
+    }
 
-        console.log("GET ORGANIZATION NEEDS ERROR:", error);
+    catch (error) {
+
+        console.log(error);
 
         res.status(500).json({
 
@@ -156,32 +203,38 @@ const getOrganizationNeeds = async (req, res) => {
 };
 
 // =======================================
-// GET ALL NEEDS
-// (For Donor Dashboard)
+// DONOR DASHBOARD
+// ONLY APPROVED NEEDS
 // =======================================
-// ======================================
-// ALL NEEDS FOR DONOR DASHBOARD
-// ======================================
+
 const getAllNeeds = async (req, res) => {
 
     try {
 
-        const needs = await Need.find().sort({
+        const needs = await Need.find({
+
+            status: "Approved"
+
+        }).sort({
+
             createdAt: -1
+
         });
 
         const finalNeeds = [];
 
         for (const need of needs) {
 
-            const donatedAmount = need.donatedAmount || 0;
+            const donatedAmount =
+                need.donatedAmount || 0;
 
             const remainingAmount =
                 need.targetAmount - donatedAmount;
 
-            // Skip fully funded needs
             if (remainingAmount <= 0) {
+
                 continue;
+
             }
 
             finalNeeds.push({
@@ -202,7 +255,9 @@ const getAllNeeds = async (req, res) => {
 
                 donatedAmount,
 
-                remainingAmount
+                remainingAmount,
+
+                status: need.status
 
             });
 
@@ -210,7 +265,52 @@ const getAllNeeds = async (req, res) => {
 
         res.json(finalNeeds);
 
-    } catch (error) {
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+
+            success: false,
+
+            message: error.message
+
+        });
+
+    }
+
+};// =======================================
+// ADMIN
+// GET PENDING NEEDS
+// =======================================
+
+const getPendingNeeds = async (req, res) => {
+
+    try {
+
+        const needs = await Need.find({
+
+            status: "Pending"
+
+        }).sort({
+
+            createdAt: -1
+
+        });
+
+        res.json({
+
+            success: true,
+
+            needs
+
+        });
+
+    }
+
+    catch (error) {
 
         console.log(error);
 
@@ -225,17 +325,248 @@ const getAllNeeds = async (req, res) => {
     }
 
 };
+
 // =======================================
+// ADMIN
+// GET APPROVED NEEDS
+// =======================================
+
+const getApprovedNeeds = async (req, res) => {
+
+    try {
+
+        const needs = await Need.find({
+
+            status: "Approved"
+
+        }).sort({
+
+            approvedAt: -1
+
+        });
+
+        res.json({
+
+            success: true,
+
+            needs
+
+        });
+
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+
+            success: false,
+
+            message: error.message
+
+        });
+
+    }
+
+};
+
+// =======================================
+// ADMIN
+// GET REJECTED NEEDS
+// =======================================
+
+const getRejectedNeeds = async (req, res) => {
+
+    try {
+
+        const needs = await Need.find({
+
+            status: "Rejected"
+
+        }).sort({
+
+            updatedAt: -1
+
+        });
+
+        res.json({
+
+            success: true,
+
+            needs
+
+        });
+
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+
+            success: false,
+
+            message: error.message
+
+        });
+
+    }
+
+};
+
+// =======================================
+// ADMIN
+// APPROVE NEED
+// =======================================
+
+const approveNeed = async (req, res) => {
+
+    try {
+
+        const need = await Need.findById(
+
+            req.params.id
+
+        );
+
+        if (!need) {
+
+            return res.status(404).json({
+
+                success: false,
+
+                message: "Need not found"
+
+            });
+
+        }
+
+        need.status = "Approved";
+
+        need.approvedBy = req.admin.email;
+
+        need.approvedAt = new Date();
+
+        need.rejectionReason = "";
+
+        await need.save();
+
+        res.json({
+
+            success: true,
+
+            message: "Need Approved Successfully"
+
+        });
+
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+
+            success: false,
+
+            message: error.message
+
+        });
+
+    }
+
+};
+
+// =======================================
+// ADMIN
+// REJECT NEED
+// =======================================
+
+const rejectNeed = async (req, res) => {
+
+    try {
+
+        const { reason } = req.body;
+
+        const need = await Need.findById(
+
+            req.params.id
+
+        );
+
+        if (!need) {
+
+            return res.status(404).json({
+
+                success: false,
+
+                message: "Need not found"
+
+            });
+
+        }
+
+        need.status = "Rejected";
+
+        need.approvedBy = req.admin.email;
+
+        need.approvedAt = new Date();
+
+        need.rejectionReason = reason || "No reason provided";
+
+        await need.save();
+
+        res.json({
+
+            success: true,
+
+            message: "Need Rejected Successfully"
+
+        });
+
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+
+            success: false,
+
+            message: error.message
+
+        });
+
+    }
+
+};// =======================================
 // DELETE NEED
-// (Optional)
 // =======================================
+
 const deleteNeed = async (req, res) => {
 
     try {
 
-        const id = req.params.id;
+        const need = await Need.findByIdAndDelete(
 
-        await Need.findByIdAndDelete(id);
+            req.params.id
+
+        );
+
+        if (!need) {
+
+            return res.status(404).json({
+
+                success: false,
+
+                message: "Need not found"
+
+            });
+
+        }
 
         res.json({
 
@@ -245,7 +576,11 @@ const deleteNeed = async (req, res) => {
 
         });
 
-    } catch (error) {
+    }
+
+    catch (error) {
+
+        console.log(error);
 
         res.status(500).json({
 
@@ -261,17 +596,15 @@ const deleteNeed = async (req, res) => {
 
 // =======================================
 // UPDATE NEED
-// (Optional)
 // =======================================
+
 const updateNeed = async (req, res) => {
 
     try {
 
-        const id = req.params.id;
+        const need = await Need.findByIdAndUpdate(
 
-        await Need.findByIdAndUpdate(
-
-            id,
+            req.params.id,
 
             req.body,
 
@@ -283,15 +616,80 @@ const updateNeed = async (req, res) => {
 
         );
 
+        if (!need) {
+
+            return res.status(404).json({
+
+                success: false,
+
+                message: "Need not found"
+
+            });
+
+        }
+
         res.json({
 
             success: true,
 
-            message: "Need Updated Successfully"
+            message: "Need Updated Successfully",
+
+            need
 
         });
 
-    } catch (error) {
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+
+            success: false,
+
+            message: error.message
+
+        });
+
+    }
+
+};
+// ======================================
+// GET SINGLE NEED
+// ======================================
+
+const getNeedById = async (req, res) => {
+
+    try {
+
+        const need = await Need.findById(req.params.id);
+
+        if (!need) {
+
+            return res.status(404).json({
+
+                success: false,
+
+                message: "Need not found"
+
+            });
+
+        }
+
+        res.json({
+
+            success: true,
+
+            need
+
+        });
+
+    }
+
+    catch (error) {
+
+        console.log(error);
 
         res.status(500).json({
 
@@ -305,6 +703,10 @@ const updateNeed = async (req, res) => {
 
 };
 
+// =======================================
+// EXPORTS
+// =======================================
+
 module.exports = {
 
     createNeed,
@@ -313,8 +715,19 @@ module.exports = {
 
     getAllNeeds,
 
+    getPendingNeeds,
+
+    getApprovedNeeds,
+
+    getRejectedNeeds,
+
+    approveNeed,
+
+    rejectNeed,
+
     deleteNeed,
 
-    updateNeed
+    updateNeed,
+     getNeedById
 
-};
+};  

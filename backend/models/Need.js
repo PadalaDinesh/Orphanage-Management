@@ -27,7 +27,13 @@ const needSchema = new mongoose.Schema(
         type: String,
         required: true
     },
+image: {
 
+    type: String,
+
+    default: ""
+
+},
     targetAmount: {
         type: Number,
         required: true
@@ -42,10 +48,23 @@ const needSchema = new mongoose.Schema(
     deadline: {
         type: Date,
         required: true
-    }
+    },
+    status: {
+    type: String,
+    enum: ["Pending", "Approved", "Rejected"],
+    default: "Pending"
 },
+
+approvedBy: String,
+
+approvedAt: Date,
+
+rejectionReason: String
+},
+
 {
     timestamps: true
-});
+},
+);
 
 module.exports = mongoose.model("Need", needSchema);    

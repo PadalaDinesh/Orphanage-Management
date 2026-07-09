@@ -40,11 +40,20 @@ function RegisterChild() {
 
         e.preventDefault();
 
+        const login = localStorage.getItem("authLogin");
+
         const data = new FormData();
 
         data.append("name", formData.name);
         data.append("phone", formData.phone);
         data.append("email", formData.email);
+        data.append(
+
+    "registeredBy",
+
+    login
+
+);
         data.append("study", formData.study);
         data.append("amount", formData.amount);
         data.append("date", formData.date);

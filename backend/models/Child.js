@@ -39,10 +39,21 @@ const childSchema = new mongoose.Schema({
   donatedAmount: {
     type: Number,
     default: 0
-}
+},status: {
+    type: String,
+    enum: ["Pending", "Approved", "Rejected"],
+    default: "Pending"
+},
+registeredBy: {
+    type: String,
+    required: true
+},
 
+approvedBy: String,
 
+approvedAt: Date,
 
+rejectionReason: String
 
 });
 
