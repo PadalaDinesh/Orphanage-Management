@@ -3,15 +3,15 @@ const express = require("express");
 const router = express.Router();
 
 const {
-
-    donateNeed,
-
-    donateChild,
-
     getDonationHistory
-
 } = require("../controllers/donationController");
 
+const paymentRequired = (req, res) => {
+    return res.status(410).json({
+        success: false,
+        message: "Start donations through the secure Razorpay checkout."
+    });
+};
 
 // ======================================
 // DONATE TO ORGANIZATION NEED
@@ -20,7 +20,7 @@ router.post(
 
     "/need",
 
-    donateNeed
+    paymentRequired
 
 );
 
@@ -32,7 +32,7 @@ router.post(
 
     "/child",
 
-    donateChild
+    paymentRequired
 
 );
 

@@ -1,70 +1,88 @@
-# Getting Started with Create React App
+# HopeBridge
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+HopeBridge is a donation platform built with the existing React, Express/Node, MongoDB, and Razorpay stack. Donors can browse one chronological feed of approved organization needs and child-support profiles, while orphanages and administrators manage the review workflow.
 
-## Available Scripts
+## Local setup
 
-In the project directory, you can run:
+Requirements: Node.js 18 or newer, npm, MongoDB, a Gmail account with an app password, Razorpay keys, and Twilio credentials if mobile OTP is enabled.
 
-### `npm start`
+1. Copy `backend/.env.example` to `backend/.env` and replace every placeholder.
+2. Copy `frontend/.env.example` to `frontend/.env` for local development.
+3. Install and start the API:
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+```powershell
+cd backend
+npm install
+npm start
+```
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+4. In a second terminal, install and start React:
 
-### `npm test`
+```powershell
+cd frontend
+npm install
+npm start
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+Open `http://localhost:3000`. The administrator login is `http://localhost:3000/admin`.
 
-### `npm run build`
+## OTP sign-in
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+- Entering an email address looks up that exact normalized email and sends the six-digit OTP by email.
+- Entering a 10-digit mobile number looks up that exact stored number and sends the OTP by SMS.
+- OTPs expire after five minutes, can be resent after 30 seconds, and allow five verification attempts.
+- Mobile numbers are stored as 10 digits. `SMS_COUNTRY_CODE` defaults to `+91` when sending.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+For Gmail, use a Google app password rather than the normal account password. For Twilio, configure `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and an SMS-capable `TWILIO_PHONE_NUMBER`. Trial Twilio accounts may send only to recipients allowed by that account.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+## Administrator account
 
-### `npm run eject`
+Set `ADMIN_NAME`, `ADMIN_EMAIL`, and a strong `ADMIN_PASSWORD` in `backend/.env`, then run:
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+```powershell
+cd backend
+npm run seed:admin
+```
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+The seed command never contains or prints a hard-coded password.
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+## Payment flow
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+1. The server validates the donor, donation target, amount, and remaining requirement.
+2. The server creates and stores a Razorpay order.
+3. The browser opens Razorpay Standard Checkout.
+4. The server verifies the signature and payment details with Razorpay.
+5. Only a captured and verified payment updates totals and history.
 
-## Learn More
+Use a matching Razorpay key ID and secret. Use Test Mode while developing and switch both values together for production.
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+## Production build
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+The Express server can serve the React production build, keeping the same project stack:
 
-### Code Splitting
+```powershell
+cd frontend
+npm ci
+npm run build
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+cd ..\backend
+npm ci
+$env:NODE_ENV="production"
+npm start
+```
 
-### Analyzing the Bundle Size
+In production, set `CLIENT_URL` to the public site origin. Multiple allowed origins can be comma-separated. Set `REACT_APP_API_URL` only when the frontend and backend are hosted separately; rebuild React after changing it.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+The API health endpoint is `/api/health`. Uploaded child images require persistent storage when deployed. Organization needs intentionally do not upload or display images.
 
-### Making a Progressive Web App
+## Verification
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+```powershell
+cd frontend
+npm run build
 
-### Advanced Configuration
+cd ..\backend
+npm test
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+The frontend automatically clears `node_modules/.cache` before start and build, which prevents stale or locked `.eslintcache` errors.

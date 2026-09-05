@@ -1,487 +1,118 @@
-import { useState, useEffect } from "react";
-import axios from "axios";
-import "./Orphange.css";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Alert, AppHeader, EmptyState, Field, Icon, LoadingState, Modal, PageIntro, ProgressBar, StatCard, StatusBadge } from "../components/ui";
+import { api, getApiError } from "../utils/api";
+import { formatCurrency, formatDate, validateAmount } from "../utils/validation";
 
-function WelcomeOrphanage() {
+const initialForm = { title: "", description: "", category: "Education", targetAmount: "", deadline: "" };
 
-    const login = localStorage.getItem("login");
-
-    const [showForm, setShowForm] = useState(false);
-    const [loading, setLoading] = useState(false);
+export default function WelcomeOrphanage() {
+    const navigate = useNavigate();
     const [needs, setNeeds] = useState([]);
-const [activeTab, setActiveTab] = useState("Pending");
-    const [form, setForm] = useState({
+    const [activeTab, setActiveTab] = useState("Pending");
+    const [showForm, setShowForm] = useState(false);
+    const [form, setForm] = useState(initialForm);
+    const [loading, setLoading] = useState(true);
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState("");
+    const [notice, setNotice] = useState("");
 
-        title: "",
-
-        description: "",
-
-        category: "",
-
-        targetAmount: "",
-
-        deadline: ""
-
-    });
-
-    useEffect(() => {
-
-        if (login) {
-
-            fetchNeeds();
-
+    const loadNeeds = useCallback(async () => {
+        try {
+            setError("");
+            const login = localStorage.getItem("authLogin");
+            const { data } = await api.get(`/api/needs/orphanage/${encodeURIComponent(login)}`);
+            setNeeds(Array.isArray(data) ? data : []);
+        } catch (requestError) {
+            setError(getApiError(requestError, "Unable to load organization needs."));
+        } finally {
+            setLoading(false);
         }
-
     }, []);
 
-    const fetchNeeds = async () => {
+    useEffect(() => {
+        if (localStorage.getItem("authRole") !== "orphanage" || !localStorage.getItem("authLogin")) {
+            navigate("/orphanage-auth", { replace: true });
+            return;
+        }
+        loadNeeds();
+    }, [loadNeeds, navigate]);
 
-        try {
+    const grouped = useMemo(() => Object.fromEntries(["Pending", "Approved", "Rejected"].map((status) => [status, needs.filter((need) => need.status === status)])), [needs]);
+    const totalRaised = needs.reduce((sum, need) => sum + Number(need.donatedAmount || 0), 0);
 
-            const res = await axios.get(
-
-                `http://localhost:5000/api/needs/orphanage/${login}`
-
-            );
-
-            setNeeds(res.data);
-
+    const update = (name, value) => setForm((current) => ({ ...current, [name]: value }));
+    const postNeed = async (event) => {
+        event.preventDefault();
+        if (form.title.trim().length < 3 || form.description.trim().length < 20 || !form.category) {
+            setError("Add a clear title, category, and description of at least 20 characters.");
+            return;
+        }
+        const amountError = validateAmount(form.targetAmount);
+        if (amountError) {
+            setError(amountError);
+            return;
+        }
+        if (!form.deadline || new Date(form.deadline) <= new Date()) {
+            setError("Choose a deadline in the future.");
+            return;
         }
 
-        catch (error) {
-
-            console.log(error);
-
-        }
-
-    };
-
-    const handleChange = (e) => {
-
-        setForm({
-
+        const payload = {
             ...form,
-
-            [e.target.name]: e.target.value
-
-        });
-
-    };
-
-    const postNeed = async () => {
-
-        if (
-
-            !form.title ||
-
-            !form.description ||
-
-            !form.category ||
-
-            !form.targetAmount ||
-
-            !form.deadline
-
-        ) {
-
-            return alert("Please fill all fields");
-
-        }
+            login: localStorage.getItem("authLogin"),
+            targetAmount: Number(form.targetAmount)
+        };
 
         try {
-
-            setLoading(true);
-
-            const res = await axios.post(
-
-                "http://localhost:5000/api/needs/create",
-
-                {
-
-                    login,
-
-                    title: form.title,
-
-                    description: form.description,
-
-                    category: form.category,
-
-                    targetAmount: Number(form.targetAmount),
-
-                    deadline: form.deadline
-
-                }
-
-            );
-
-            alert(res.data.message);
-
-            setForm({
-
-                title: "",
-
-                description: "",
-
-                category: "",
-
-                targetAmount: "",
-
-                deadline: ""
-
-            });
-
+            setSubmitting(true);
+            setError("");
+            const { data } = await api.post("/api/needs/create", payload);
+            setNotice(data.message);
+            setForm(initialForm);
             setShowForm(false);
-
-            await fetchNeeds();
-
+            setActiveTab("Pending");
+            await loadNeeds();
+        } catch (requestError) {
+            setError(getApiError(requestError, "Unable to submit this need."));
+        } finally {
+            setSubmitting(false);
         }
-
-        catch (error) {
-
-            console.log(error);
-
-            alert(
-
-                error.response?.data?.message ||
-
-                "Unable to post need"
-
-            );
-
-        }
-
-        finally {
-
-            setLoading(false);
-
-        }
-
     };
-    const pendingNeeds = needs.filter(
-    (need) => need.status === "Pending"
-);
 
-const approvedNeeds = needs.filter(
-    (need) => need.status === "Approved"
-);
-
-const rejectedNeeds = needs.filter(
-    (need) => need.status === "Rejected"
-);
+    const logout = () => {
+        ["authRole", "authLogin", "login"].forEach((key) => localStorage.removeItem(key));
+        navigate("/orphanage-auth");
+    };
 
     return (
-
-        <div className="container">
-
-            <div className="header">
-
-                <h1>Orphanage Dashboard</h1>
-
-                <button
-
-                    className="add-btn"
-
-                    onClick={() => setShowForm(true)}
-
-                >
-
-                    + Add Need
-
-                </button>
-
-            </div>
-
-            {
-
-                showForm &&
-
-                <div className="need-form">
-
-                    <h2>Add Need</h2>
-
-                    <input
-
-                        type="text"
-
-                        name="title"
-
-                        placeholder="Need Title"
-
-                        value={form.title}
-
-                        onChange={handleChange}
-
-                    />
-
-                    <textarea
-
-                        name="description"
-
-                        placeholder="Description"
-
-                        maxLength={500}
-
-                        value={form.description}
-
-                        onChange={handleChange}
-
-                    />
-
-                    <input
-
-                        type="text"
-
-                        name="category"
-
-                        placeholder="Category"
-
-                        value={form.category}
-
-                        onChange={handleChange}
-
-                    />
-
-                    <input
-
-                        type="number"
-
-                        name="targetAmount"
-
-                        placeholder="Target Amount"
-
-                        value={form.targetAmount}
-
-                        onChange={handleChange}
-
-                    />
-
-                    <input
-
-                        type="date"
-
-                        name="deadline"
-
-                        value={form.deadline}
-
-                        onChange={handleChange}
-
-                    />
-
-                    <div style={{ marginTop: "15px" }}>
-                                              <button
-
-                            onClick={postNeed}
-
-                            disabled={loading}
-
-                        >
-
-                            {
-
-                                loading
-
-                                    ? "Posting..."
-
-                                    : "Post Need"
-
-                            }
-
-                        </button>
-
-                        <button
-
-                            onClick={() => setShowForm(false)}
-
-                            style={{ marginLeft: "10px" }}
-
-                        >
-
-                            Cancel
-
-                        </button>
-
-                    </div>
-
-                </div>
-
-            }
-
-           <div className="status-tabs">
-
-    <div
-
-        className={activeTab === "Pending" ? "active-tab" : ""}
-
-        onClick={() => setActiveTab("Pending")}
-
-    >
-
-        Pending
-
-        <span>{pendingNeeds.length}</span>
-
-    </div>
-
-    <div
-
-        className={activeTab === "Approved" ? "active-tab" : ""}
-
-        onClick={() => setActiveTab("Approved")}
-
-    >
-
-        Approved
-
-        <span>{approvedNeeds.length}</span>
-
-    </div>
-
-    <div
-
-        className={activeTab === "Rejected" ? "active-tab" : ""}
-
-        onClick={() => setActiveTab("Rejected")}
-
-    >
-
-        Rejected
-
-        <span>{rejectedNeeds.length}</span>
-
-    </div>
-
-</div>
-
-   {
-
-activeTab === "Pending" &&
-
-pendingNeeds.map((need)=>(
-
-<div className="need-card" key={need._id}>
-
-<h2>{need.title}</h2>
-
-<p>{need.description}</p>
-
-<p>
-
-Status :
-
-<span className="pending">
-
-🟡 Pending
-
-</span>
-
-</p>
-
-<p>
-
-₹ {need.donatedAmount}
-
-/
-
-₹ {need.targetAmount}
-
-</p>
-
-</div>
-
-))
-
-}
-
-{
-    activeTab === "Approved" &&
-
-    approvedNeeds.map((need) => (
-
-        <div className="need-card" key={need._id}>
-
-            <h2>{need.title}</h2>
-
-            <p>{need.description}</p>
-
-            <p>
-                <strong>Category :</strong> {need.category}
-            </p>
-
-            <p>
-                <strong>Status :</strong>
-
-                <span className="approved">
-                    🟢 Approved
-                </span>
-            </p>
-
-            <p>
-                <strong>Raised :</strong>
-
-                ₹ {need.donatedAmount} / ₹ {need.targetAmount}
-            </p>
-
+        <div className="hb-app-page">
+            <AppHeader role="Orphanage portal" actions={<button className="hb-button hb-button-primary hb-button-small" type="button" onClick={() => { setShowForm(true); setError(""); }}><Icon name="plus" size={16} /> Add need</button>} onLogout={logout} />
+            <main className="hb-shell hb-page-main">
+                <PageIntro eyebrow="Organization workspace" title="Manage support requests" description="Create needs, follow their review status, and monitor progress after approval." />
+                <Alert type="error">{!showForm && error}</Alert><Alert type="success">{notice}</Alert>
+                <section className="hb-stat-grid hb-stat-grid-4"><StatCard icon="document" label="All requests" value={needs.length} /><StatCard icon="clock" label="Pending review" value={grouped.Pending.length} tone="warning" /><StatCard icon="check" label="Approved" value={grouped.Approved.length} tone="success" /><StatCard icon="heart" label="Total raised" value={new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(totalRaised)} /></section>
+                <section className="hb-panel">
+                    <div className="hb-tabs" role="tablist">{["Pending", "Approved", "Rejected"].map((status) => <button key={status} type="button" className={activeTab === status ? "is-active" : ""} onClick={() => setActiveTab(status)}>{status}<span>{grouped[status].length}</span></button>)}</div>
+                    {loading ? <LoadingState /> : grouped[activeTab].length === 0 ? <EmptyState title={`No ${activeTab.toLowerCase()} requests`} description={activeTab === "Pending" ? "New requests submitted for review appear here." : `Requests marked ${activeTab.toLowerCase()} appear here.`} /> : (
+                        <div className="hb-list-grid">
+                            {grouped[activeTab].map((need) => (
+                                <article className="hb-request-row" key={need._id}>
+                                    <div className="hb-request-symbol"><Icon name="building" size={25} /></div>
+                                    <div className="hb-request-content">
+                                        <div className="hb-panel-heading"><div><h2>{need.title}</h2><p>{need.category}</p></div><StatusBadge status={need.status} /></div>
+                                        <p>{need.description}</p>
+                                        <ProgressBar current={need.donatedAmount} total={need.targetAmount} />
+                                        <div className="hb-card-meta"><span>Target {formatCurrency(need.targetAmount)}</span><span>Deadline {formatDate(need.deadline)}</span></div>
+                                        {need.status === "Rejected" && <Alert type="error">Reason: {need.rejectionReason || "No reason provided"}</Alert>}
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
+                    )}
+                </section>
+            </main>
+            {showForm && <Modal title="Add a support need" description="This request will be sent to the administrator for review." onClose={() => !submitting && setShowForm(false)}><form className="hb-form" onSubmit={postNeed} noValidate><Alert type="error">{error}</Alert><Field label="Need title"><input required minLength="3" maxLength="100" value={form.title} onChange={(event) => update("title", event.target.value)} placeholder="School books for the new term" /></Field><Field label="Description" hint={`${form.description.length}/500 characters`}><textarea required minLength="20" maxLength="500" rows="5" value={form.description} onChange={(event) => update("description", event.target.value)} placeholder="Explain what is required, who will benefit, and how the funds will be used." /></Field><div className="hb-form-grid"><Field label="Category"><select value={form.category} onChange={(event) => update("category", event.target.value)}><option>Education</option><option>Food</option><option>Healthcare</option><option>Shelter</option><option>Clothing</option><option>Other</option></select></Field><Field label="Target amount"><div className="hb-money-input"><span>₹</span><input required type="number" min="1" step="1" value={form.targetAmount} onChange={(event) => update("targetAmount", event.target.value)} placeholder="50000" /></div></Field><Field label="Deadline"><input required type="date" min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)} value={form.deadline} onChange={(event) => update("deadline", event.target.value)} /></Field></div><div className="hb-modal-actions"><button className="hb-button hb-button-quiet" type="button" disabled={submitting} onClick={() => setShowForm(false)}>Cancel</button><button className="hb-button hb-button-primary" type="submit" disabled={submitting}>{submitting ? "Submitting..." : "Submit for review"}</button></div></form></Modal>}
         </div>
-
-    ))
-
+    );
 }
-
-{
-    activeTab === "Rejected" &&
-
-    rejectedNeeds.map((need) => (
-
-        <div className="need-card" key={need._id}>
-
-            <h2>{need.title}</h2>
-
-            <p>{need.description}</p>
-
-            <p>
-                <strong>Category :</strong> {need.category}
-            </p>
-
-            <p>
-                <strong>Status :</strong>
-
-                <span className="rejected">
-                    🔴 Rejected
-                </span>
-            </p>
-
-            <p>
-                <strong>Reason :</strong>
-
-                {need.rejectionReason || "No reason provided"}
-            </p>
-
-        </div>
-
-    ))
-
-}
-
-<button
-
-    onClick={() => {
-
-        localStorage.removeItem("login");
-
-        window.location.href = "/";
-
-    }}
-
->
-
-    Logout
-
-</button>
-
-</div>
-
-);
-
-}
-
-export default WelcomeOrphanage;

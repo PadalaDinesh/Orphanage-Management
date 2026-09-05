@@ -4,6 +4,7 @@ const Organization = require("../models/Organization");
 const Need = require("../models/Need");
 const Child = require("../models/Child");
 const Donation = require("../models/Donation");
+const { isValidEmail, normalizeEmail } = require("../utils/validation");
 
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -16,15 +17,16 @@ const login = async (req, res) => {
 
     try {
 
-        const { email, password } = req.body;
+        const email = normalizeEmail(req.body.email);
+        const password = String(req.body.password || "");
 
-        if (!email || !password) {
+        if (!isValidEmail(email) || !password) {
 
             return res.status(400).json({
 
                 success: false,
 
-                message: "Please enter email and password."
+                message: "Enter a valid email address and password."
 
             });
 
@@ -48,6 +50,13 @@ const login = async (req, res) => {
 
         }
 
+        if (!admin.isActive) {
+            return res.status(403).json({
+                success: false,
+                message: "This administrator account is inactive."
+            });
+        }
+
         const isMatch = await bcrypt.compare(
 
             password,
@@ -67,6 +76,9 @@ const login = async (req, res) => {
             });
 
         }
+
+        admin.lastLogin = new Date();
+        await admin.save();
 
         const token = jwt.sign(
 
@@ -187,8 +199,18 @@ const getDashboardStats = async (req, res) => {
 
             });
 
-        const totalDonations =
-            await Donation.countDocuments();
+        const donationSummary = await Donation.aggregate([
+            { $match: { paymentStatus: "success" } },
+            {
+                $group: {
+                    _id: null,
+                    totalDonations: { $sum: 1 },
+                    totalDonationAmount: { $sum: "$amount" }
+                }
+            }
+        ]);
+        const totalDonations = donationSummary[0]?.totalDonations || 0;
+        const totalDonationAmount = donationSummary[0]?.totalDonationAmount || 0;
 
         res.json({
 
@@ -214,7 +236,9 @@ const getDashboardStats = async (req, res) => {
 
                 rejectedChildren,
 
-                totalDonations
+                totalDonations,
+
+                totalDonationAmount
 
             }
 

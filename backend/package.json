@@ -16,16 +16,17 @@
     "mongoose": "^9.6.1",
     "multer": "^2.2.0",
     "nodemailer": "^8.0.7",
+    "razorpay": "^2.9.8",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-scripts": "5.0.1",
     "web-vitals": "^2.1.4"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed:admin": "node seedAdmin.js",
+    "test": "node --test"
   },
   "eslintConfig": {
     "extends": [

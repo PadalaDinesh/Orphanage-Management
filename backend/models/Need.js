@@ -15,17 +15,24 @@ const needSchema = new mongoose.Schema(
 
     title: {
         type: String,
-        required: true
+        required: true,
+        trim: true,
+        minlength: 3,
+        maxlength: 100
     },
 
     description: {
         type: String,
-        required: true
+        required: true,
+        trim: true,
+        minlength: 20,
+        maxlength: 500
     },
 
     category: {
         type: String,
-        required: true
+        required: true,
+        trim: true
     },
 image: {
 
@@ -36,13 +43,15 @@ image: {
 },
     targetAmount: {
         type: Number,
-        required: true
+        required: true,
+        min: 1
     },
 
     // NEW FIELD
     donatedAmount: {
         type: Number,
-        default: 0
+        default: 0,
+        min: 0
     },
 
     deadline: {
@@ -59,7 +68,11 @@ approvedBy: String,
 
 approvedAt: Date,
 
-rejectionReason: String
+rejectionReason: {
+    type: String,
+    default: "",
+    maxlength: 300
+}
 },
 
 {
@@ -67,4 +80,4 @@ rejectionReason: String
 },
 );
 
-module.exports = mongoose.model("Need", needSchema);    
+module.exports = mongoose.model("Need", needSchema);

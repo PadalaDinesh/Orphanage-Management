@@ -15,23 +15,37 @@ const organizationSchema = new mongoose.Schema(
     phone: {
         type: String,
         required: true,
-        unique: true
+        unique: true,
+        trim: true,
+        match: /^\d{10}$/
     },
 
     email: {
         type: String,
         required: true,
-        unique: true
+        unique: true,
+        trim: true,
+        lowercase: true
     },
 
-    otp: {
-        type: Number,
+    otpHash: {
+        type: String,
+        default: ""
+    },
+
+    otpExpires: {
+        type: Date,
         default: null
     },
 
-    otpExpiry: {
-        type: Number,
+    otpLastSentAt: {
+        type: Date,
         default: null
+    },
+
+    otpAttempts: {
+        type: Number,
+        default: 0
     }
 
 },

@@ -16,16 +16,20 @@ new mongoose.Schema({
   phone:{
     type:String,
     required:true,
-    unique:true
+    unique:true,
+    trim:true,
+    match:/^\d{10}$/
   },
 
   email:{
     type:String,
     required:true,
-    unique:true
+    unique:true,
+    trim:true,
+    lowercase:true
   },
 
-  otp:{
+  otpHash:{
     type:String,
     default:""
   },
@@ -33,9 +37,19 @@ new mongoose.Schema({
   otpExpires:{
     type:Date,
     default:null
+  },
+
+  otpLastSentAt:{
+    type:Date,
+    default:null
+  },
+
+  otpAttempts:{
+    type:Number,
+    default:0
   }
 
-});
+}, { timestamps:true });
 
 module.exports =
 mongoose.model("NGO", ngoSchema);

@@ -1,8 +1,6 @@
 const express = require("express");
 
 const router = express.Router();
-const upload = require("../config/multer");
-
 const adminAuth = require("../middleware/adminAuth");
 
 const {
@@ -40,8 +38,6 @@ const {
 router.post(
 
     "/create",
-
-    upload.single("image"),
 
     createNeed
 

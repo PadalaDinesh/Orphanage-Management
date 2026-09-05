@@ -1,122 +1,89 @@
 const Child = require("../models/Child");
+const Donor = require("../models/Donor");
+const {
+    isValidEmail,
+    isValidPhone,
+    normalizeEmail,
+    normalizePhone,
+    parseLogin,
+    parsePositiveAmount
+} = require("../utils/validation");
 
 // ==========================================
 // REGISTER CHILD
 // ==========================================
 
 const registerChild = async (req, res) => {
-
     try {
+        const name = String(req.body.name || "").trim().replace(/\s+/g, " ");
+        const phone = normalizePhone(req.body.phone);
+        const email = normalizeEmail(req.body.email);
+        const study = String(req.body.study || "").trim().replace(/\s+/g, " ");
+        const amount = parsePositiveAmount(req.body.amount);
+        const registrationDate = new Date(req.body.date);
+        const login = parseLogin(req.body.registeredBy, "mobile");
 
-       const {
-
-    name,
-    phone,
-    email,
-    registeredBy,
-    study,
-    amount,
-    date
-
-} = req.body;
-
-        // Duplicate Phone
-
-        const phoneExists = await Child.findOne({
-
-            phone
-
-        });
-
-        if (phoneExists) {
-
-            return res.status(400).json({
-
-                success: false,
-                message: "Phone already exists"
-
-            });
-
+        if (name.length < 2 || name.length > 80) {
+            return res.status(400).json({ success: false, message: "Child name must contain between 2 and 80 characters." });
+        }
+        if (!isValidPhone(phone)) {
+            return res.status(400).json({ success: false, message: "Mobile number must contain exactly 10 digits." });
+        }
+        if (!isValidEmail(email)) {
+            return res.status(400).json({ success: false, message: "Enter a valid email address." });
+        }
+        if (study.length < 2 || study.length > 120) {
+            return res.status(400).json({ success: false, message: "Education details must contain between 2 and 120 characters." });
+        }
+        if (!amount) {
+            return res.status(400).json({ success: false, message: "Required amount must be at least ₹1." });
+        }
+        if (Number.isNaN(registrationDate.getTime()) || registrationDate > new Date()) {
+            return res.status(400).json({ success: false, message: "Enter a valid registration date that is not in the future." });
+        }
+        if (!login) {
+            return res.status(400).json({ success: false, message: "Sign in with a valid donor account." });
+        }
+        if (!req.file) {
+            return res.status(400).json({ success: false, message: "Select a child profile image." });
         }
 
-        // Duplicate Email
-
-        const emailExists = await Child.findOne({
-
-            email
-
-        });
-
-        if (emailExists) {
-
-            return res.status(400).json({
-
-                success: false,
-                message: "Email already exists"
-
-            });
-
+        const donor = await Donor.findOne(login.query).select("email");
+        if (!donor) {
+            return res.status(404).json({ success: false, message: "Donor account not found." });
         }
 
-        const child = new Child({
+        const duplicate = await Child.findOne({ $or: [{ phone }, { email }] });
+        if (duplicate) {
+            return res.status(409).json({
+                success: false,
+                message: duplicate.phone === phone
+                    ? "A child profile with this mobile number already exists."
+                    : "A child profile with this email already exists."
+            });
+        }
 
+        const child = await Child.create({
             name,
-
             phone,
-
             email,
-            
-            registeredBy,
-
+            registeredBy: donor.email,
             study,
-
-            amount: Number(amount),
-
-            date,
-
-            image: req.file ? req.file.filename : "",
-
-            // Admin Approval
-
-            status: "Pending",
-
-            approvedBy: null,
-
-            approvedAt: null,
-
-            rejectionReason: ""
-
+            amount,
+            date: registrationDate,
+            image: req.file.filename,
+            status: "Pending"
         });
 
-        await child.save();
-
-        res.status(201).json({
-
+        return res.status(201).json({
             success: true,
-
-            message:
-                "Child submitted successfully. Waiting for Admin Approval.",
-
+            message: "Child profile submitted successfully and is waiting for administrator review.",
             child
-
         });
-
+    } catch (error) {
+        console.error("Child registration error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to register the child profile." });
     }
-
-    catch (error) {
-
-        console.log(error);
-
-        res.status(500).json({
-
-            success: false,
-
-            message: error.message
-
-        });
-
-    }
-
 };
 
 // ==========================================
@@ -150,13 +117,7 @@ const getAllChildren = async (req, res) => {
 
             // Remove fully funded child
 
-            if (remainingAmount <= 0) {
-
-                await Child.findByIdAndDelete(child._id);
-
-                continue;
-
-            }
+            if (remainingAmount <= 0) continue;
 
             finalChildren.push({
 
@@ -180,7 +141,8 @@ const getAllChildren = async (req, res) => {
 
                 remainingAmount,
 
-                status: child.status
+                status: child.status,
+                createdAt: child.createdAt
 
             });
 

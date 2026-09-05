@@ -18,7 +18,10 @@
     "web-vitals": "^2.1.4"
   },
   "scripts": {
+    "clear-cache": "node scripts/clear-cache.js",
+    "prestart": "npm run clear-cache",
     "start": "react-scripts start",
+    "prebuild": "npm run clear-cache",
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject"

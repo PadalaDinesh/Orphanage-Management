@@ -1,141 +1,65 @@
 const Need = require("../models/Need");
 const Organization = require("../models/Organization");
+const { parseLogin, parsePositiveAmount } = require("../utils/validation");
 
 // =======================================
 // CREATE NEW NEED
 // =======================================
 
 const createNeed = async (req, res) => {
-
     try {
+        const login = parseLogin(req.body.login, "phone");
+        const title = String(req.body.title || "").trim().replace(/\s+/g, " ");
+        const description = String(req.body.description || "").trim();
+        const category = String(req.body.category || "").trim();
+        const targetAmount = parsePositiveAmount(req.body.targetAmount);
+        const deadline = new Date(req.body.deadline);
 
-        const {
-
-            login,
-
-            title,
-
-            description,
-
-            category,
-
-            targetAmount,
-
-            deadline
-
-        } = req.body;
-
-        const image = req.file ? req.file.filename : "";
-
-        if (
-
-            !login ||
-
-            !title ||
-
-            !description ||
-
-            !category ||
-
-            !targetAmount ||
-
-            !deadline
-
-        ) {
-
-            return res.status(400).json({
-
-                success: false,
-
-                message: "Please fill all fields."
-
-            });
-
+        if (!login) {
+            return res.status(400).json({ success: false, message: "Sign in with a valid orphanage account." });
+        }
+        if (title.length < 3 || title.length > 100) {
+            return res.status(400).json({ success: false, message: "Need title must contain between 3 and 100 characters." });
+        }
+        if (description.length < 20 || description.length > 500) {
+            return res.status(400).json({ success: false, message: "Description must contain between 20 and 500 characters." });
+        }
+        if (!category || category.length > 50) {
+            return res.status(400).json({ success: false, message: "Choose a valid category." });
+        }
+        if (!targetAmount) {
+            return res.status(400).json({ success: false, message: "Target amount must be at least ₹1." });
+        }
+        if (Number.isNaN(deadline.getTime()) || deadline <= new Date()) {
+            return res.status(400).json({ success: false, message: "Choose a deadline in the future." });
         }
 
-        // Remaining code...
-
-        const organization = await Organization.findOne({
-
-            $or: [
-
-                { email: login },
-
-                { phone: login }
-
-            ]
-
-        });
-
+        const organization = await Organization.findOne(login.query);
         if (!organization) {
-
-            return res.status(404).json({
-
-                success: false,
-
-                message: "Organization not found."
-
-            });
-
+            return res.status(404).json({ success: false, message: "Orphanage account not found." });
         }
 
-     const need = new Need({
+        const need = await Need.create({
+            organizationId: organization._id,
+            organizationName: organization.orphanageName,
+            title,
+            description,
+            category,
+            image: "",
+            targetAmount,
+            deadline,
+            status: "Pending"
+        });
 
-    organizationId: organization._id,
-
-    organizationName: organization.orphanageName,
-
-    title,
-
-    description,
-
-    category,
-
-    image,
-
-    targetAmount: Number(targetAmount),
-
-    deadline,
-
-    status: "Pending",
-
-    approvedBy: null,
-
-    approvedAt: null,
-
-    rejectionReason: ""
-
-});
-
-        await need.save();
-
-        res.status(201).json({
-
+        return res.status(201).json({
             success: true,
-
-            message:
-                "Need submitted successfully. Waiting for Admin Approval.",
-
+            message: "Need submitted successfully and is waiting for administrator review.",
             need
-
         });
-
+    } catch (error) {
+        console.error("Need creation error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to submit this need." });
     }
-
-    catch (error) {
-
-        console.log(error);
-
-        res.status(500).json({
-
-            success: false,
-
-            message: error.message
-
-        });
-
-    }
-
 };
 
 // =======================================
@@ -257,7 +181,8 @@ const getAllNeeds = async (req, res) => {
 
                 remainingAmount,
 
-                status: need.status
+                status: need.status,
+                createdAt: need.createdAt
 
             });
 
@@ -730,4 +655,4 @@ module.exports = {
     updateNeed,
      getNeedById
 
-};  
+};

@@ -1,752 +1,183 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
-import "./WelcomeDonor.css";
+import {
+    Alert,
+    AppHeader,
+    CauseImage,
+    EmptyState,
+    Field,
+    Icon,
+    LoadingState,
+    Modal,
+    PageIntro,
+    ProgressBar,
+    StatCard,
+    StatusBadge
+} from "../components/ui";
+import { api, getApiError } from "../utils/api";
+import { formatCurrency, formatDate, validateAmount } from "../utils/validation";
+import { getPaymentErrorMessage, startRazorpayDonation } from "../utils/razorpay";
 
-function WelcomeDonor() {
-
+export default function WelcomeDonor() {
     const navigate = useNavigate();
-
-    const [children, setChildren] = useState([]);
     const [needs, setNeeds] = useState([]);
-
-    const [showModal, setShowModal] = useState(false);
-
-    const [selectedId, setSelectedId] = useState("");
-    const [selectedType, setSelectedType] = useState("");
-
+    const [children, setChildren] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [notice, setNotice] = useState("");
+    const [query, setQuery] = useState("");
+    const [category, setCategory] = useState("All");
+    const [selectedCause, setSelectedCause] = useState(null);
     const [amount, setAmount] = useState("");
-    const [paymentMethod, setPaymentMethod] = useState("");
+    const [amountError, setAmountError] = useState("");
+    const [paymentProcessing, setPaymentProcessing] = useState(false);
 
-    useEffect(() => {
-
-        if (
-            localStorage.getItem("authRole") !== "donor" ||
-            !localStorage.getItem("authLogin")
-        ) {
-
-            navigate("/donor-auth");
-            return;
-
+    const loadData = useCallback(async () => {
+        try {
+            setError("");
+            const [needsResponse, childrenResponse] = await Promise.all([
+                api.get("/api/needs/all"),
+                api.get("/api/child/all")
+            ]);
+            setNeeds(Array.isArray(needsResponse.data) ? needsResponse.data : []);
+            setChildren(Array.isArray(childrenResponse.data) ? childrenResponse.data : []);
+        } catch (requestError) {
+            setError(getApiError(requestError, "Unable to load verified causes."));
+        } finally {
+            setLoading(false);
         }
-
-        loadChildren();
-        loadNeeds();
-
     }, []);
 
-    // ==========================
-    // LOAD CHILDREN
-    // ==========================
-
-    const loadChildren = async () => {
-
-        try {
-
-            const res = await axios.get(
-                "http://localhost:5000/api/child/all"
-            );
-
-            setChildren(res.data);
-
-        } catch (error) {
-
-            console.log(error);
-
+    useEffect(() => {
+        if (localStorage.getItem("authRole") !== "donor" || !localStorage.getItem("authLogin")) {
+            navigate("/donor-auth", { replace: true });
+            return;
         }
+        loadData();
+    }, [loadData, navigate]);
 
-    };
+    const causes = useMemo(() => [
+        ...needs.map((item) => ({ ...item, causeType: "need", name: item.title, organization: item.organizationName })),
+        ...children.map((item) => ({ ...item, causeType: "child", name: item.name, organization: item.study, category: "Child support" }))
+    ].sort((left, right) => new Date(right.createdAt || right.date || 0) - new Date(left.createdAt || left.date || 0)), [children, needs]);
 
-    // ==========================
-    // LOAD NEEDS
-    // ==========================
-
-    const loadNeeds = async () => {
-
-        try {
-
-            const res = await axios.get(
-                "http://localhost:5000/api/needs/all"
-            );
-
-            setNeeds(res.data);
-
-        } catch (error) {
-
-            console.log(error);
-
-        }
-
-    };
-
-    // ==========================
-    // LOGOUT
-    // ==========================
+    const categories = useMemo(() => ["All", ...new Set(causes.map((item) => item.category).filter(Boolean))], [causes]);
+    const filteredCauses = causes.filter((cause) => {
+        const content = `${cause.name} ${cause.organization || ""} ${cause.description || ""}`.toLowerCase();
+        return (category === "All" || cause.category === category) && content.includes(query.toLowerCase());
+    });
+    const totalGoal = causes.reduce((sum, item) => sum + Number(item.targetAmount || 0), 0);
+    const totalRaised = causes.reduce((sum, item) => sum + Number(item.donatedAmount || 0), 0);
 
     const logout = () => {
-
-        localStorage.removeItem("authRole");
-        localStorage.removeItem("authLogin");
-
+        ["authRole", "authLogin", "login"].forEach((key) => localStorage.removeItem(key));
         navigate("/donor-auth");
-
     };
 
-    // ==========================
-    // OPEN DONATION MODAL
-    // ==========================
-
-    const donate = (id, type) => {
-
-        setSelectedId(id);
-        setSelectedType(type);
-
+    const openDonation = (cause) => {
+        setSelectedCause(cause);
         setAmount("");
-        setPaymentMethod("");
-
-        setShowModal(true);
-
+        setAmountError("");
+        setNotice("");
     };
-
-    // ==========================
-    // SUBMIT DONATION
-    // ==========================
 
     const submitDonation = async () => {
-
-        if (!amount || Number(amount) <= 0) {
-
-            alert("Enter valid amount");
+        const remaining = Number(selectedCause?.remainingAmount || selectedCause?.targetAmount || 0);
+        const validationError = validateAmount(amount, remaining);
+        if (validationError) {
+            setAmountError(validationError);
             return;
-
         }
-
-        if (!paymentMethod) {
-
-            alert("Select payment method");
-            return;
-
-        }
-
-        const transactionId = "TXN" + Date.now();
 
         try {
-
-            if (selectedType === "child") {
-
-                await axios.post(
-                    "http://localhost:5000/api/donation/child",
-                    {
-                        childId: selectedId,
-                        donorLogin: localStorage.getItem("authLogin"),
-                        amount: Number(amount),
-                        paymentMethod,
-                        transactionId
-                    }
-                );
-
-            }
-
-            if (selectedType === "need") {
-
-                await axios.post(
-                    "http://localhost:5000/api/donation/need",
-                    {
-                        needId: selectedId,
-                        donorLogin: localStorage.getItem("authLogin"),
-                        amount: Number(amount),
-                        paymentMethod,
-                        transactionId
-                    }
-                );
-
-            }
-
-            alert(
-                "Donation Successful\nTransaction ID : " +
-                transactionId
-            );
-
-            setShowModal(false);
-
-            loadChildren();
-            loadNeeds();
-
+            setPaymentProcessing(true);
+            setAmountError("");
+            const payment = await startRazorpayDonation({
+                amount: Number(amount),
+                donorLogin: localStorage.getItem("authLogin"),
+                donationType: selectedCause.causeType,
+                donationId: selectedCause._id,
+                description: `Donation for ${selectedCause.name}`
+            });
+            setNotice(`Payment confirmed. Transaction ${payment.paymentId}.`);
+            setSelectedCause(null);
+            await loadData();
+        } catch (paymentError) {
+            if (!paymentError.cancelled) setAmountError(getPaymentErrorMessage(paymentError));
+        } finally {
+            setPaymentProcessing(false);
         }
-
-        catch (error) {
-
-            console.log(error);
-
-            alert(
-                error.response?.data?.message ||
-                "Donation Failed"
-            );
-
-        }
-
     };
 
     return (
+        <div className="hb-app-page">
+            <AppHeader
+                role="Donor portal"
+                links={[
+                    { to: "/welcome-donor", label: "Discover" },
+                    { to: "/donation-history", label: "History" },
+                    { to: "/my-children", label: "My children" }
+                ]}
+                actions={<button type="button" className="hb-button hb-button-outline hb-button-small" onClick={() => navigate("/register-child")}><Icon name="plus" size={16} /> Register child</button>}
+                onLogout={logout}
+            />
+            <main className="hb-shell hb-page-main">
+                <PageIntro eyebrow="Verified opportunities" title="Choose where your support goes." description="Browse reviewed causes, follow funding progress, and donate through a secure checkout." actions={<button className="hb-button hb-button-quiet" type="button" onClick={() => navigate("/donor-profile")}>View profile</button>} />
+                <Alert type="error">{error}</Alert>
+                <Alert type="success">{notice}</Alert>
 
-        <div className="dashboard">
+                <section className="hb-stat-grid hb-stat-grid-4">
+                    <StatCard icon="heart" label="Open causes" value={causes.length} note="Approved and accepting support" />
+                    <StatCard icon="building" label="Organization needs" value={needs.length} note="Verified requests" />
+                    <StatCard icon="child" label="Children supported" value={children.length} note="Active profiles" />
+                    <StatCard icon="target" label="Funding progress" value={totalGoal ? `${Math.round((totalRaised / totalGoal) * 100)}%` : "0%"} note={`${formatCurrency(totalRaised)} raised`} />
+                </section>
 
-            {/* ================= HEADER ================= */}
+                <section className="hb-toolbar">
+                    <label className="hb-search"><Icon name="search" size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search causes or organizations" /></label>
+                    <select value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Filter by category">
+                        {categories.map((item) => <option key={item}>{item}</option>)}
+                    </select>
+                </section>
 
-            <div className="dashboard-header">
-
-                <div>
-
-                    <h1>HopeBridge Donor Dashboard</h1>
-
-                    <p>
-                        Support children's education and transform lives with every donation.
-                    </p>
-
-                </div>
-
-                <div className="header-buttons">
-
-                    <button
-                        onClick={() => navigate("/register-child")}
-                    >
-                        + Register Child
-                    </button>
-
-                    <button
-                        onClick={() => navigate("/donor-profile")}
-                    >
-                        My Profile
-                    </button>
-
-                    <button
-                        className="logout-btn"
-                        onClick={logout}
-                    >
-                        Logout
-                    </button>
-
-                </div>
-
-            </div>
-
-            {/* ================= REGISTERED CHILDREN ================= */}
-
-            <div className="section-title">
-
-                <h2>👦 Registered Children</h2>
-
-            </div>
-
-            <div className="children-grid">
-
-                {
-
-                    children.length === 0 ?
-
-                    (
-
-                        <div className="empty-card">
-
-                            No Registered Children Found
-
-                        </div>
-
-                    )
-
-                    :
-
-                    (
-
-                        children.map((child) => {
-
-                            const percent = Math.min(
-                                100,
-                                Math.round(
-                                    (child.donatedAmount /
-                                        child.targetAmount) *
-                                        100
-                                ) || 0
-                            );
-
-                            return (
-
-                                <div
-                                    key={child._id}
-                                    className="child-card"
-                                >
-
-                                    <div className="image-wrapper">
-
-                                        <img
-                                            src={`http://localhost:5000/uploads/${child.image}`}
-                                            alt={child.name}
-                                            className="child-image"
-                                        />
-
-                                        <div className="image-overlay">
-
-                                            <h3>{child.name}</h3>
-
-                                            <span>
-                                                {child.study}
-                                            </span>
-
-                                        </div>
-
-                                    </div>
-
-                                    <div className="child-body">
-
-                                        <div className="info-row">
-                                            <span>📞 Phone</span>
-                                            <strong>{child.phone}</strong>
-                                        </div>
-
-                                        <div className="info-row">
-                                            <span>📧 Email</span>
-                                            <strong>{child.email}</strong>
-                                        </div>
-
-                                        <div className="info-row">
-                                            <span>🎯 Target</span>
-                                            <strong>₹{child.targetAmount}</strong>
-                                        </div>
-
-                                        <div className="info-row">
-                                            <span>❤️ Raised</span>
-                                            <strong>₹{child.donatedAmount}</strong>
-                                        </div>
-
-                                        <div className="info-row">
-                                            <span>💰 Remaining</span>
-                                            <strong>₹{child.remainingAmount}</strong>
-                                        </div>
-
-                                        <div className="progress-header">
-
-                                            <span>Funding Progress</span>
-
-                                            <span>{percent}%</span>
-
-                                        </div>
-
-                                        <div className="progress-box">
-
-                                            <div
-                                                className="progress-fill"
-                                                style={{
-                                                    width: `${percent}%`
-                                                }}
-                                            ></div>
-
-                                        </div>
-
-                                        <div className="progress-text">
-
-                                            {percent}% Funded
-
-                                        </div>
-
-                                        <div className="info-row">
-
-                                            <span>📅 Registered</span>
-
-                                            <strong>
-                                                {new Date(child.date).toLocaleDateString()}
-                                            </strong>
-
-                                        </div>
-
-                                        <button
-                                            className="donate-btn"
-                                            onClick={() =>
-                                                donate(child._id, "child")
-                                            }
-                                        >
-
-                                            ❤️ Donate Now
-
-                                        </button>
-
-                                    </div>
-
+                {loading ? <LoadingState label="Loading verified causes" /> : filteredCauses.length === 0 ? (
+                    <EmptyState title="No matching causes" description="Try a different search term or category." />
+                ) : (
+                    <section className="hb-cause-grid">
+                        {filteredCauses.map((cause) => (
+                            <article className="hb-cause-card" key={`${cause.causeType}-${cause._id}`}>
+                                <div className={`hb-cause-image-wrap ${cause.causeType === "need" ? "is-organization" : ""}`}>
+                                    {cause.causeType === "child" ? <CauseImage className="hb-cause-image" filename={cause.image} alt={cause.name} /> : <div className="hb-organization-card-cover"><Icon name="building" size={34} /><span>Organization need</span></div>}
+                                    <span className="hb-verified"><Icon name="check" size={14} /> Verified</span>
                                 </div>
-
-                            );
-
-                        })
-
-                    )
-
-                }
-
-            </div>            {/* ================= ORGANIZATION NEEDS ================= */}
-
-            <div className="section-title">
-
-                <h2>🏢 Organization Needs</h2>
-
-            </div>
-
-            <div className="needs-grid">
-
-                {
-
-                    needs.length === 0 ?
-
-                    (
-
-                        <div className="empty-card">
-
-                            No Organization Needs Found
-
-                        </div>
-
-                    )
-
-                    :
-
-                    (
-
-                        needs.map((need) => {
-
-                            const percent = Math.min(
-                                100,
-                                Math.round(
-                                    (need.donatedAmount /
-                                        need.targetAmount) *
-                                        100
-                                ) || 0
-                            );
-
-                            return (
-
-                                <div
-                                    key={need._id}
-                                    className="need-card"
-                                >
-
-                             <div className="need-image">
-
-    <img
-
-        src={`http://localhost:5000/uploads/${need.image}`}
-
-        alt={need.title}
-
-    />
-
-    <span className="verified-badge">
-
-        ✔ Verified
-
-    </span>
-
-</div>
-
-<div className="need-top">
-
-    <div>
-
-        <h3>{need.title}</h3>
-
-        <p className="organization">
-
-            {need.organizationName}
-
-        </p>
-
-    </div>
-
-    <span className="need-category">
-
-        {need.category}
-
-    </span>
-
-</div>
-
-                                    <p className="description">
-
-                                        {need.description}
-
-                                    </p>
-
-                                    <div className="need-info">
-
-                                        <div className="info-row">
-
-                                            <span>🎯 Target</span>
-
-                                            <strong>
-
-                                                ₹{need.targetAmount}
-
-                                            </strong>
-
-                                        </div>
-
-                                        <div className="info-row">
-
-                                            <span>❤️ Raised</span>
-
-                                            <strong>
-
-                                                ₹{need.donatedAmount}
-
-                                            </strong>
-
-                                        </div>
-
-                                        <div className="info-row">
-
-                                            <span>💰 Remaining</span>
-
-                                            <strong>
-
-                                                ₹{need.remainingAmount}
-
-                                            </strong>
-
-                                        </div>
-
+                                <div className="hb-cause-body">
+                                    <div className="hb-cause-heading"><div><h2>{cause.name}</h2><p>{cause.organization || "HopeBridge verified profile"}</p></div><StatusBadge status={cause.category || "Verified"} /></div>
+                                    <p className="hb-clamp">{cause.description || `Support ${cause.name} with the resources required to continue education and care.`}</p>
+                                    <ProgressBar current={cause.donatedAmount} total={cause.targetAmount} />
+                                    <div className="hb-card-meta"><span><Icon name="clock" size={15} /> {cause.deadline ? `Until ${formatDate(cause.deadline)}` : `Registered ${formatDate(cause.date)}`}</span></div>
+                                    <div className="hb-card-actions">
+                                        {cause.causeType === "need" && <button type="button" className="hb-button hb-button-quiet" onClick={() => navigate(`/need-details/${cause._id}`)}>Details</button>}
+                                        <button type="button" className="hb-button hb-button-primary" onClick={() => openDonation(cause)}>Donate now</button>
                                     </div>
-
-                                    <div className="progress-header">
-
-                                        <span>
-
-                                            Donation Progress
-
-                                        </span>
-
-                                        <span>
-
-                                            {percent}%
-
-                                        </span>
-
-                                    </div>
-
-                                    <div className="progress-box">
-
-                                        <div
-
-                                            className="progress-fill"
-
-                                            style={{
-
-                                                width: `${percent}%`
-
-                                            }}
-
-                                        ></div>
-
-                                    </div>
-
-                                    <div className="progress-text">
-
-                                        {percent}% Completed
-
-                                    </div>
-
-                                    <div className="deadline-row">
-
-                                        <span>
-
-                                            📅 Deadline
-
-                                        </span>
-
-                                        <strong>
-
-                                            {
-
-                                                new Date(
-                                                    need.deadline
-                                                ).toLocaleDateString()
-
-                                            }
-
-                                        </strong>
-
-                                    </div>
-
-                                   <div className="need-buttons">
-
-    <button
-
-        className="view-btn"
-
-        onClick={() =>
-
-            navigate(`/need-details/${need._id}`)
-
-        }
-
-    >
-
-        👁 View Details
-
-    </button>
-
-    <button
-
-        className="donate-btn"
-
-        onClick={() =>
-
-            donate(
-
-                need._id,
-
-                "need"
-
-            )
-
-        }
-
-    >
-
-        ❤️ Donate Now
-
-    </button>
-
-</div>
-
                                 </div>
+                            </article>
+                        ))}
+                    </section>
+                )}
+            </main>
 
-                            );
-
-                        })
-
-                    )
-
-                }
-
-            </div>            {/* ================= DONATION MODAL ================= */}
-
-            {
-
-                showModal && (
-
-                    <div className="modal-overlay">
-
-                        <div className="donation-modal">
-
-                            <h2>💝 Make a Donation</h2>
-
-                            <p className="modal-subtitle">
-
-                                Your contribution can change someone's future.
-
-                            </p>
-
-                            <input
-
-                                type="number"
-
-                                placeholder="Enter Donation Amount"
-
-                                value={amount}
-
-                                onChange={(e) =>
-                                    setAmount(e.target.value)
-                                }
-
-                            />
-
-                            <select
-
-                                value={paymentMethod}
-
-                                onChange={(e) =>
-                                    setPaymentMethod(
-                                        e.target.value
-                                    )
-                                }
-
-                            >
-
-                                <option value="">
-
-                                    Select Payment Method
-
-                                </option>
-
-                                <option value="UPI">
-
-                                    UPI
-
-                                </option>
-
-                                <option value="Card">
-
-                                    Credit / Debit Card
-
-                                </option>
-
-                                <option value="Net Banking">
-
-                                    Net Banking
-
-                                </option>
-
-                            </select>
-
-                            <div className="modal-buttons">
-
-                                <button
-
-                                    className="confirm-btn"
-
-                                    onClick={submitDonation}
-
-                                >
-
-                                    ❤️ Donate
-
-                                </button>
-
-                                <button
-
-                                    className="cancel-btn"
-
-                                    onClick={() => {
-
-                                        setShowModal(false);
-
-                                        setSelectedId("");
-
-                                        setSelectedType("");
-
-                                        setAmount("");
-
-                                        setPaymentMethod("");
-
-                                    }}
-
-                                >
-
-                                    Cancel
-
-                                </button>
-
-                            </div>
-
-                        </div>
-
+            {selectedCause && (
+                <Modal title="Make a secure donation" description={`Supporting ${selectedCause.name}`} onClose={() => !paymentProcessing && setSelectedCause(null)}>
+                    <div className="hb-form">
+                        <Alert type="error">{amountError}</Alert>
+                        <Field label="Donation amount" hint={`Available requirement: ${formatCurrency(selectedCause.remainingAmount || selectedCause.targetAmount)}`}>
+                            <div className="hb-money-input"><span>₹</span><input autoFocus type="number" inputMode="decimal" min="1" max={selectedCause.remainingAmount || selectedCause.targetAmount} step="1" value={amount} onChange={(event) => { setAmount(event.target.value); setAmountError(""); }} placeholder="500" /></div>
+                        </Field>
+                        <p className="hb-secure-note"><Icon name="shield" size={17} /> Secure payment powered by Razorpay</p>
+                        <div className="hb-modal-actions"><button type="button" className="hb-button hb-button-quiet" disabled={paymentProcessing} onClick={() => setSelectedCause(null)}>Cancel</button><button type="button" className="hb-button hb-button-primary" disabled={paymentProcessing} onClick={submitDonation}>{paymentProcessing ? "Opening secure checkout..." : "Continue to payment"}</button></div>
                     </div>
-
-                )
-
-            }
-
+                </Modal>
+            )}
         </div>
-
     );
-
 }
-
-export default WelcomeDonor;

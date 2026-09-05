@@ -1,93 +1,39 @@
 require("dotenv").config();
 
 const mongoose = require("mongoose");
-
 const bcrypt = require("bcryptjs");
-
 const Admin = require("./models/Admin");
-
-mongoose.connect(process.env.MONGO_URI)
-
-.then(() => {
-
-    console.log("MongoDB Connected");
-
-    createAdmin();
-
-})
-
-.catch((err) => {
-
-    console.log(err);
-
-});
+const { isValidEmail, normalizeEmail } = require("./utils/validation");
 
 async function createAdmin() {
+    const email = normalizeEmail(process.env.ADMIN_EMAIL);
+    const password = String(process.env.ADMIN_PASSWORD || "");
+    const name = String(process.env.ADMIN_NAME || "HopeBridge Administrator").trim();
 
-    try {
-
-        const existingAdmin = await Admin.findOne({
-
-            email: "admin@hopebridge.com"
-
-        });
-
-        if (existingAdmin) {
-
-            console.log("Admin already exists.");
-
-            process.exit();
-
-        }
-
-        const hashedPassword = await bcrypt.hash(
-
-            "Admin@123",
-
-            10
-
+    if (!process.env.MONGO_URI || !isValidEmail(email) || password.length < 10) {
+        throw new Error(
+            "Set MONGO_URI, a valid ADMIN_EMAIL, and an ADMIN_PASSWORD of at least 10 characters."
         );
-
-        const admin = new Admin({
-
-            name: "HopeBridge Admin",
-
-            email: "admin@hopebridge.com",
-
-            password: hashedPassword,
-
-            role: "admin"
-
-        });
-
-        await admin.save();
-
-        console.log("");
-
-        console.log("==============================");
-
-        console.log("Admin Created Successfully");
-
-        console.log("==============================");
-
-        console.log("");
-
-        console.log("Email : admin@hopebridge.com");
-
-        console.log("Password : Admin@123");
-
-        console.log("");
-
-        process.exit();
-
     }
 
-    catch (error) {
+    await mongoose.connect(process.env.MONGO_URI);
+    const existingAdmin = await Admin.findOne({ email });
 
-        console.log(error);
-
-        process.exit();
-
+    if (existingAdmin) {
+        console.log(`Administrator ${email} already exists.`);
+        return;
     }
 
+    const hashedPassword = await bcrypt.hash(password, 12);
+    await Admin.create({ name, email, password: hashedPassword, role: "admin" });
+    console.log(`Administrator ${email} created successfully.`);
 }
+
+createAdmin()
+    .catch((error) => {
+        console.error(error.message);
+        process.exitCode = 1;
+    })
+    .finally(async () => {
+        await mongoose.disconnect();
+    });
