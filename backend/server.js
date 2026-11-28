@@ -17,6 +17,30 @@ const adminRoutes = require("./routes/adminRoutes"); // NEW
 const paymentRoutes = require("./routes/paymentRoutes");
 
 const app = express();
+let databaseConnectionPromise;
+
+const connectDatabase = async () => {
+    if (!process.env.MONGO_URI) {
+        throw new Error("MONGO_URI is required.");
+    }
+
+    if (mongoose.connection.readyState === 1) {
+        return;
+    }
+
+    if (!databaseConnectionPromise) {
+        databaseConnectionPromise = mongoose.connect(process.env.MONGO_URI).catch((error) => {
+            databaseConnectionPromise = null;
+            throw error;
+        });
+    }
+
+    await databaseConnectionPromise;
+};
+
+mongoose.connection.on("disconnected", () => {
+    databaseConnectionPromise = null;
+});
 
 // =========================
 // MIDDLEWARE
@@ -33,6 +57,11 @@ app.use(cors({
         : true
 }));
 app.use(express.json({ limit: "1mb" }));
+
+app.use("/api", async (req, res, next) => {
+    await connectDatabase();
+    next();
+});
 
 app.use(
     "/uploads",
@@ -90,11 +119,7 @@ if (process.env.NODE_ENV === "production" && fs.existsSync(frontendBuild)) {
 const port = Number(process.env.PORT) || 5000;
 
 const startServer = async () => {
-    if (!process.env.MONGO_URI) {
-        throw new Error("MONGO_URI is required.");
-    }
-
-    await mongoose.connect(process.env.MONGO_URI);
+    await connectDatabase();
     console.log("MongoDB Connected");
 
     return app.listen(port, () => {

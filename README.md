@@ -56,24 +56,20 @@ The seed command never contains or prints a hard-coded password.
 
 Use a matching Razorpay key ID and secret. Use Test Mode while developing and switch both values together for production.
 
-## Production build
+## Deploy to Vercel
 
-The Express server can serve the React production build, keeping the same project stack:
+Deploy the frontend and API as separate Vercel projects from this repository:
 
-```powershell
-cd frontend
-npm ci
-npm run build
+1. Create a frontend project with **Root Directory** `frontend`. It uses Create React App, builds with `npm run build`, and outputs to `build`. The frontend's `vercel.json` sends client-side routes to `index.html` while excluding `/api/*` and `/uploads/*`.
+2. Create a backend project with **Root Directory** `backend`. Vercel detects the exported Express app in `server.js` and runs it as a Function. The API routes keep their `/api/...` paths.
+3. Create and connect a **public Vercel Blob** store to the backend project, including the `BLOB_READ_WRITE_TOKEN` variable for Production and Preview. New child profile images are stored there instead of on the Function's temporary disk.
+4. In the frontend project's Production and Preview environments, set `REACT_APP_API_URL` to the backend project's public origin (without a path or trailing slash), then redeploy. In the backend project, set `CLIENT_URL` to the frontend's public origin; comma-separate any additional allowed origins.
 
-cd ..\backend
-npm ci
-$env:NODE_ENV="production"
-npm start
-```
+Set the backend environment variables listed in `backend/.env.example` in Vercel, using real production credentials. Vercel supplies `PORT` and `NODE_ENV`; do not set either manually. Configure MongoDB Atlas network access for the backend's Vercel outbound traffic without opening the database to all addresses.
 
-In production, set `CLIENT_URL` to the public site origin. Multiple allowed origins can be comma-separated. Set `REACT_APP_API_URL` only when the frontend and backend are hosted separately; rebuild React after changing it.
+Existing child records that store local filenames in `image` need those files moved into Blob and their database values updated to the resulting public URLs. New uploads use Blob URLs. Vercel Functions also impose a 4.5 MB request-body limit, so an upload close to the application's existing 5 MB file limit may be rejected before Express receives it. Organization needs do not upload or display images.
 
-The API health endpoint is `/api/health`. Uploaded child images require persistent storage when deployed. Organization needs intentionally do not upload or display images.
+The API health endpoint is `/api/health`. For local development, the existing `.env` files and local Express/React commands remain unchanged.
 
 ## Verification
 

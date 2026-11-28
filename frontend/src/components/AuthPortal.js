@@ -31,18 +31,6 @@ const ROLE_CONTENT = {
             { name: "personName", label: "Contact person", autoComplete: "name" }
         ],
         phoneField: "phone"
-    },
-    ngo: {
-        label: "NGO",
-        title: "Coordinate impact clearly",
-        description: "Use one secure workspace to review community needs and monitor active causes.",
-        endpoint: "/api/ngo",
-        destination: "/welcome-ngo",
-        signupFields: [
-            { name: "ngoName", label: "NGO name", autoComplete: "organization" },
-            { name: "personName", label: "Contact person", autoComplete: "name" }
-        ],
-        phoneField: "phone"
     }
 };
 

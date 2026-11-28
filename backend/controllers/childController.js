@@ -1,3 +1,5 @@
+const path = require("path");
+const { put } = require("@vercel/blob");
 const Child = require("../models/Child");
 const Donor = require("../models/Donor");
 const {
@@ -63,6 +65,16 @@ const registerChild = async (req, res) => {
             });
         }
 
+        const image = await put(
+            `child-images/${Date.now()}${path.extname(req.file.originalname)}`,
+            req.file.buffer,
+            {
+                access: "public",
+                addRandomSuffix: true,
+                contentType: req.file.mimetype
+            }
+        );
+
         const child = await Child.create({
             name,
             phone,
@@ -71,7 +83,7 @@ const registerChild = async (req, res) => {
             study,
             amount,
             date: registrationDate,
-            image: req.file.filename,
+            image: image.url,
             status: "Pending"
         });
 
